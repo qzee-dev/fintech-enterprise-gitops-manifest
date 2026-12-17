@@ -11,6 +11,19 @@ service:
   port: 3008
   targetPort: 3008
 
+telemetry:
+  enabled: true
+  environment: staging
+  serviceName: ledger-service
+  otlpEndpoint: "http://opentelemetry-collector.monitoring.svc.cluster.local:4317"
+  otlpProtocol: grpc
+  logsExporter: none
+  metricsPort: 9464
+
+monitoring:
+  enabled: true
+  scrapePath: /metrics
+
 healthChecks:
   path: /health
   livenessInitialDelaySeconds: 30

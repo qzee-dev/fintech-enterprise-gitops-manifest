@@ -1,0 +1,51 @@
+apiVersion: elasticsearch.k8s.elastic.co/v1
+kind: Elasticsearch
+metadata:
+  name: {{ .Values.elasticsearch.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  version: "9.5.6"
+  nodeSets:
+    - name: default
+      count: {{ .Values.elasticsearch.nodeCount }}
+      config:
+        node.store.allow_mmap: false
+        s3.client.default.region: {{ .Values.aws.region | quote }}
+      podTemplate:
+        spec:
+          serviceAccountName: {{ .Values.elasticsearch.serviceAccountName }}
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: topology.kubernetes.io/zone
+              whenUnsatisfiable: DoNotSchedule
+              labelSelector:
+                matchLabels:
+                  elasticsearch.k8s.elastic.co/cluster-name: {{ .Values.elasticsearch.name }}
+          affinity:
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      elasticsearch.k8s.elastic.co/cluster-name: {{ .Values.elasticsearch.name }}
+                  topologyKey: kubernetes.io/hostname
+          containers:
+            - name: elasticsearch
+              resources:
+                requests:
+                  cpu: {{ .Values.elasticsearch.cpu }}
+                  memory: {{ .Values.elasticsearch.memory }}
+                limits:
+                  cpu: {{ .Values.elasticsearch.cpu }}
+                  memory: {{ .Values.elasticsearch.memory }}
+      volumeClaimTemplates:
+        - metadata:
+            name: elasticsearch-data
+          spec:
+            accessModes:
+              - ReadWriteOnce
+            resources:
+              requests:
+                storage: {{ .Values.elasticsearch.storageSize }}
+            {{- if .Values.elasticsearch.storageClass }}
+            storageClassName: {{ .Values.elasticsearch.storageClass }}
+            {{- end }}

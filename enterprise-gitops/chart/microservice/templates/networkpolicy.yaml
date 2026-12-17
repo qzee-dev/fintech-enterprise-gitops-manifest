@@ -30,16 +30,36 @@ spec:
       - protocol: TCP
         port: {{ .Values.service.targetPort }}
     {{- end }}
+    {{- if .Values.monitoring.enabled }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: {{ .Values.telemetry.metricsPort }}
+    {{- end }}
 
   egress:
     {{- if .Values.networkPolicy.allowEgress }}
     {{- toYaml .Values.networkPolicy.allowEgress | nindent 4 }}
     {{- else }}
-    # Default: allow to DNS and external services
+    # Default: allow DNS and internal observability endpoints.
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: monitoring
+      ports:
+      - protocol: TCP
+        port: 4317
+      - protocol: TCP
+        port: 4318
     - to:
       - namespaceSelector: {}
       ports:
       - protocol: UDP
+        port: 53
+      - protocol: TCP
         port: 53
     - to:
       - podSelector: {}

@@ -1,0 +1,98 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: staging-observability-jaeger
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: observability
+  source:
+    repoURL: https://jaegertracing.github.io/helm-charts
+    chart: jaeger
+    targetRevision: "4.21.0"
+    helm:
+      releaseName: staging-jaeger
+      values: |
+        jaeger:
+          replicas: 2
+          extraVolumes:
+            - name: jaeger-es-ca
+              secret:
+                secretName: staging-jaeger-elasticsearch-es-http-certs-public
+          extraVolumeMounts:
+            - name: jaeger-es-ca
+              mountPath: /etc/jaeger/es-ca
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          extraEnv:
+            - name: JAEGER_ES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: staging-jaeger-elasticsearch-es-elastic-user
+                  key: elastic
+        userconfig:
+          service:
+            extensions: [jaeger_storage, jaeger_query, healthcheckv2]
+            pipelines:
+              traces:
+                receivers: [otlp]
+                exporters: [jaeger_storage_exporter]
+            telemetry:
+              resource:
+                service.name: jaeger
+              metrics:
+                level: detailed
+                readers:
+                  - pull:
+                      exporter:
+                        prometheus:
+                          host: 0.0.0.0
+                          port: 8888
+          extensions:
+            healthcheckv2:
+              use_v2: true
+              http:
+                endpoint: 0.0.0.0:13133
+            jaeger_query:
+              storage:
+                traces: primary_store
+              base_path: /
+            jaeger_storage:
+              backends:
+                primary_store:
+                  elasticsearch:
+                    server_urls: ["https://staging-jaeger-elasticsearch-es-http.monitoring.svc:9200"]
+                    auth:
+                      basic:
+                        username: elastic
+                        password: ${env:JAEGER_ES_PASSWORD}
+                    tls:
+                      ca_file: /etc/jaeger/es-ca/ca.crt
+          receivers:
+            otlp:
+              protocols:
+                grpc:
+                  endpoint: 0.0.0.0:4317
+                http:
+                  endpoint: 0.0.0.0:4318
+          exporters:
+            jaeger_storage_exporter:
+              trace_storage: primary_store
+        networkPolicy:
+          enabled: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

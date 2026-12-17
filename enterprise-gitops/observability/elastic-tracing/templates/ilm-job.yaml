@@ -1,0 +1,181 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.environment }}-elastic-lifecycle
+  namespace: {{ .Release.Namespace }}
+data:
+  configure.py: |
+    import base64
+    import json
+    import os
+    import ssl
+    import time
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    endpoint = "https://{{ .Values.elasticsearch.name }}-es-http.{{ .Release.Namespace }}.svc:9200"
+    username = "elastic"
+    password = os.environ["ELASTIC_PASSWORD"]
+    context = ssl.create_default_context(cafile="/mnt/certs/ca.crt")
+    auth = base64.b64encode(f"{username}:{password}".encode()).decode()
+
+    def request(method, path, body=None, retry=False):
+        data = None if body is None else json.dumps(body).encode()
+        headers = {"Authorization": f"Basic {auth}"}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(endpoint + path, data=data, headers=headers, method=method)
+        attempts = 30 if retry else 1
+        for attempt in range(attempts):
+            try:
+                with urllib.request.urlopen(req, context=context, timeout=30) as response:
+                    return json.loads(response.read() or b"{}")
+            except (urllib.error.URLError, urllib.error.HTTPError):
+                if attempt + 1 == attempts:
+                    raise
+                time.sleep(10)
+
+    request("GET", "/")
+
+    request("PUT", "/_ilm/policy/logs-{{ .Values.retentionDays }}d", {
+        "policy": {
+            "phases": {
+                "hot": {
+                    "actions": {
+                        "rollover": {
+                            "max_primary_shard_size": "50gb",
+                            "max_age": "1d"
+                        }
+                    }
+                },
+                "delete": {
+                    "min_age": "{{ .Values.retentionDays }}d",
+                    "actions": {"delete": {}}
+                }
+            }
+        }
+    })
+    request("PUT", "/_index_template/logs-container-{{ .Values.retentionDays }}d", {
+        "index_patterns": ["logs-*"],
+        "priority": 200,
+        "template": {
+            "settings": {
+                "index.lifecycle.name": "logs-{{ .Values.retentionDays }}d",
+                "index.lifecycle.rollover_alias": "logs"
+            }
+        }
+    })
+
+    jaeger_endpoint = "https://{{ .Values.jaegerElasticsearch.name }}-es-http.{{ .Release.Namespace }}.svc:9200"
+    jaeger_password = os.environ["JAEGER_ELASTIC_PASSWORD"]
+    jaeger_auth = base64.b64encode(f"{username}:{jaeger_password}".encode()).decode()
+
+    def jaeger_request(method, path, body=None, retry=False):
+        data = None if body is None else json.dumps(body).encode()
+        headers = {"Authorization": f"Basic {jaeger_auth}", "Content-Type": "application/json"}
+        req = urllib.request.Request(jaeger_endpoint + path, data=data, headers=headers, method=method)
+        attempts = 30 if retry else 1
+        for attempt in range(attempts):
+            try:
+                with urllib.request.urlopen(req, context=ssl.create_default_context(cafile="/mnt/jaeger-certs/ca.crt"), timeout=30) as response:
+                    return json.loads(response.read() or b"{}")
+            except (urllib.error.URLError, urllib.error.HTTPError):
+                if attempt + 1 == attempts:
+                    raise
+                time.sleep(10)
+
+    jaeger_request("GET", "/", retry=True)
+    jaeger_request("PUT", "/_ilm/policy/jaeger-traces-{{ .Values.retentionDays }}d", {
+        "policy": {
+            "phases": {
+                "hot": {
+                    "actions": {
+                        "rollover": {
+                            "max_primary_shard_size": "50gb",
+                            "max_age": "1d"
+                        }
+                    }
+                },
+                "delete": {
+                    "min_age": "{{ .Values.retentionDays }}d",
+                    "actions": {"delete": {}}
+                }
+            }
+        }
+    })
+    jaeger_request("PUT", "/_index_template/jaeger-traces-{{ .Values.retentionDays }}d", {
+        "index_patterns": ["jaeger-*"],
+        "priority": 200,
+        "template": {
+            "settings": {
+                "index.lifecycle.name": "jaeger-traces-{{ .Values.retentionDays }}d"
+            }
+        }
+    })
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.environment }}-elastic-lifecycle
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: configure
+          image: python:3.13-alpine
+          command: ["python", "/opt/configure.py"]
+          env:
+            - name: ELASTIC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.elasticsearch.name }}-es-elastic-user
+                  key: elastic
+            - name: JAEGER_ELASTIC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.jaegerElasticsearch.name }}-es-elastic-user
+                  key: elastic
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: lifecycle-script
+              mountPath: /opt
+              readOnly: true
+            - name: elastic-certs
+              mountPath: /mnt/certs
+              readOnly: true
+            - name: jaeger-elastic-certs
+              mountPath: /mnt/jaeger-certs
+              readOnly: true
+      volumes:
+        - name: lifecycle-script
+          configMap:
+            name: {{ .Values.environment }}-elastic-lifecycle
+        - name: elastic-certs
+          secret:
+            secretName: {{ .Values.elasticsearch.name }}-es-http-certs-public
+        - name: jaeger-elastic-certs
+          secret:
+            secretName: {{ .Values.jaegerElasticsearch.name }}-es-http-certs-public

@@ -1,0 +1,30 @@
+environment: production
+aws:
+  region: us-east-1
+  snapshotBucket: fintech-production-obs-snapshots-REPLACE_WITH_ACCOUNT_ID-us-east-1
+  snapshotRetentionDays: 30
+elasticsearch:
+  name: production-elasticsearch
+  serviceAccountName: production-elasticsearch
+  nodeCount: 3
+  storageSize: 100Gi
+  storageClass: ""
+  cpu: "2"
+  memory: "4Gi"
+kibana:
+  count: 2
+  cpu: "1"
+  memory: "2Gi"
+  hostname: REPLACE_WITH_PRODUCTION_PRIVATE_KIBANA_HOSTNAME
+  certificateIssuer: letsencrypt-dns01
+  certificateSecretName: production-kibana-tls
+  allowedCIDRs:
+    - REPLACE_WITH_APPROVED_PRODUCTION_KIBANA_CLIENT_CIDR
+jaegerElasticsearch:
+  name: production-jaeger-elasticsearch
+  nodeCount: 3
+  storageSize: 100Gi
+  storageClass: ""
+  cpu: "1"
+  memory: "2Gi"
+retentionDays: 14

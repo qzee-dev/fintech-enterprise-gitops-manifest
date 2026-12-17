@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
-  name: fintech-microservices
+  name: staging-fintech-microservices
   namespace: argocd
 spec:
   description: Fintech microservices GitOps project
@@ -10,15 +10,24 @@ spec:
     - "https://github.com/qzee-dev/fintech-enterprise-gitops-manifest.git"
 
   destinations:
-    - namespace: "dev-*"
-      server: https://kubernetes.default.svc
-
     - namespace: "staging-*"
       server: https://kubernetes.default.svc
-
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: production-fintech-microservices
+  namespace: argocd
+spec:
+  description: Production Fintech microservices GitOps project
+  sourceRepos:
+    - "https://github.com/qzee-dev/fintech-enterprise-gitops-manifest.git"
+  destinations:
     - namespace: "production-*"
       server: https://kubernetes.default.svc
-
   clusterResourceWhitelist:
     - group: ""
       kind: Namespace

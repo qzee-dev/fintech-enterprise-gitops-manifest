@@ -1,0 +1,32 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Values.elasticsearch.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  minAvailable: {{ max 1 (sub (int .Values.elasticsearch.nodeCount) 1) }}
+  selector:
+    matchLabels:
+      elasticsearch.k8s.elastic.co/cluster-name: {{ .Values.elasticsearch.name }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Values.jaegerElasticsearch.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  minAvailable: {{ max 1 (sub (int .Values.jaegerElasticsearch.nodeCount) 1) }}
+  selector:
+    matchLabels:
+      elasticsearch.k8s.elastic.co/cluster-name: {{ .Values.jaegerElasticsearch.name }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Values.environment }}-kibana
+  namespace: {{ .Release.Namespace }}
+spec:
+  minAvailable: {{ max 1 (sub (int .Values.kibana.count) 1) }}
+  selector:
+    matchLabels:
+      kibana.k8s.elastic.co/name: {{ .Values.environment }}-kibana

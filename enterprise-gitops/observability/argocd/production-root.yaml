@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: production-observability
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/qzee-dev/fintech-enterprise-gitops-manifest.git
+    targetRevision: main
+    path: enterprise-gitops/observability/argocd/production
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

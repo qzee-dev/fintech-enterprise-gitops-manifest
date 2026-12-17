@@ -1,0 +1,20 @@
+environment: staging
+elasticsearch:
+  name: staging-elasticsearch
+  nodeCount: 3
+  storageSize: 50Gi
+  storageClass: ""
+  cpu: "2"
+  memory: "4Gi"
+kibana:
+  count: 1
+  cpu: "500m"
+  memory: "1Gi"
+jaegerElasticsearch:
+  name: staging-jaeger-elasticsearch
+  nodeCount: 2
+  storageSize: 50Gi
+  storageClass: ""
+  cpu: "1"
+  memory: "2Gi"
+retentionDays: 14

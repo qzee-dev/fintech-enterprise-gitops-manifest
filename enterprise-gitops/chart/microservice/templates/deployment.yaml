@@ -21,9 +21,11 @@ spec:
   template:
     metadata:
       annotations:
+        {{- if .Values.monitoring.enabled }}
         prometheus.io/scrape: "true"
-        prometheus.io/port: {{ .Values.service.targetPort | quote }}
-        prometheus.io/path: "/metrics"
+        prometheus.io/port: {{ .Values.telemetry.metricsPort | quote }}
+        prometheus.io/path: {{ .Values.monitoring.scrapePath | quote }}
+        {{- end }}
       labels:
         app.kubernetes.io/name: {{ .Release.Name }}
         app.kubernetes.io/instance: {{ .Release.Name }}
@@ -43,6 +45,11 @@ spec:
             - name: http
               containerPort: {{ .Values.service.targetPort }}
               protocol: TCP
+            {{- if .Values.monitoring.enabled }}
+            - name: metrics
+              containerPort: {{ .Values.telemetry.metricsPort }}
+              protocol: TCP
+            {{- end }}
 
           livenessProbe:
             httpGet:
@@ -68,6 +75,26 @@ spec:
           env:
             - name: PORT
               value: {{ .Values.service.targetPort | quote }}
+            {{- if .Values.telemetry.enabled }}
+            - name: OTEL_SERVICE_NAME
+              value: {{ default .Release.Name .Values.telemetry.serviceName | quote }}
+            - name: OTEL_SERVICE_VERSION
+              value: {{ .Values.image.tag | quote }}
+            - name: OTEL_SERVICE_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: DEPLOYMENT_ENVIRONMENT
+              value: {{ .Values.telemetry.environment | quote }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.telemetry.otlpEndpoint | quote }}
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: {{ .Values.telemetry.otlpProtocol | quote }}
+            - name: OTEL_LOGS_EXPORTER
+              value: {{ .Values.telemetry.logsExporter | quote }}
+            - name: PROMETHEUS_METRICS_PORT
+              value: {{ .Values.telemetry.metricsPort | quote }}
+            {{- end }}
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

@@ -11,6 +11,19 @@ service:
   port: 3007
   targetPort: 3007
 
+telemetry:
+  enabled: true
+  environment: production
+  serviceName: nibss-mock
+  otlpEndpoint: "http://opentelemetry-collector.monitoring.svc.cluster.local:4317"
+  otlpProtocol: grpc
+  logsExporter: none
+  metricsPort: 9464
+
+monitoring:
+  enabled: true
+  scrapePath: /metrics
+
 healthChecks:
   path: /health
   livenessInitialDelaySeconds: 30

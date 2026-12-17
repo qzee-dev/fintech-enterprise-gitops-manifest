@@ -1,0 +1,30 @@
+environment: staging
+aws:
+  region: us-east-1
+  snapshotBucket: fintech-staging-obs-snapshots-REPLACE_WITH_ACCOUNT_ID-us-east-1
+  snapshotRetentionDays: 14
+elasticsearch:
+  name: staging-elasticsearch
+  serviceAccountName: staging-elasticsearch
+  nodeCount: 3
+  storageSize: 50Gi
+  storageClass: ""
+  cpu: "2"
+  memory: "4Gi"
+kibana:
+  count: 1
+  cpu: "500m"
+  memory: "1Gi"
+  hostname: REPLACE_WITH_STAGING_PRIVATE_KIBANA_HOSTNAME
+  certificateIssuer: letsencrypt-dns01
+  certificateSecretName: staging-kibana-tls
+  allowedCIDRs:
+    - REPLACE_WITH_APPROVED_STAGING_KIBANA_CLIENT_CIDR
+jaegerElasticsearch:
+  name: staging-jaeger-elasticsearch
+  nodeCount: 2
+  storageSize: 50Gi
+  storageClass: ""
+  cpu: "1"
+  memory: "2Gi"
+retentionDays: 14

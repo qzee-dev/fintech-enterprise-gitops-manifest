@@ -1,0 +1,12 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Values.environment }}-kibana
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: {{ .Values.kibana.certificateSecretName }}
+  issuerRef:
+    name: {{ .Values.kibana.certificateIssuer }}
+    kind: ClusterIssuer
+  dnsNames:
+    - {{ required "kibana.hostname must be set to the approved private hostname" .Values.kibana.hostname | quote }}

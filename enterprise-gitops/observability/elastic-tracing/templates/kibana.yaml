@@ -1,0 +1,51 @@
+apiVersion: kibana.k8s.elastic.co/v1
+kind: Kibana
+metadata:
+  name: {{ .Values.environment }}-kibana
+  namespace: {{ .Release.Namespace }}
+spec:
+  version: "9.5.6"
+  count: {{ .Values.kibana.count }}
+  elasticsearchRef:
+    name: {{ .Values.elasticsearch.name }}
+  http:
+    tls:
+      selfSignedCertificate:
+        disabled: true
+      certificate:
+        secretName: {{ .Values.kibana.certificateSecretName }}
+    service:
+      metadata:
+        annotations:
+          service.beta.kubernetes.io/aws-load-balancer-type: "external"
+          service.beta.kubernetes.io/aws-load-balancer-scheme: "internal"
+          service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+      spec:
+        type: LoadBalancer
+        loadBalancerSourceRanges:
+          {{- toYaml (required "kibana.allowedCIDRs must contain approved private client CIDRs" .Values.kibana.allowedCIDRs) | nindent 10 }}
+  podTemplate:
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              kibana.k8s.elastic.co/name: {{ .Values.environment }}-kibana
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  kibana.k8s.elastic.co/name: {{ .Values.environment }}-kibana
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: kibana
+          resources:
+            requests:
+              cpu: {{ .Values.kibana.cpu }}
+              memory: {{ .Values.kibana.memory }}
+            limits:
+              cpu: {{ .Values.kibana.cpu }}
+              memory: {{ .Values.kibana.memory }}

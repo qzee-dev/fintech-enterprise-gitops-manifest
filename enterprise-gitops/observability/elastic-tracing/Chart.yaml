@@ -1,0 +1,6 @@
+apiVersion: v2
+name: elastic-tracing
+description: Elasticsearch and Kibana log stack with dedicated Jaeger Elasticsearch storage
+type: application
+version: 0.1.0
+appVersion: "9.5.6"

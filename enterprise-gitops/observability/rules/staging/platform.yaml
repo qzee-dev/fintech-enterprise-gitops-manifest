@@ -1,0 +1,70 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: fintech-platform-recording-and-alerts
+  namespace: monitoring
+  labels:
+    release: staging-observability-prometheus
+spec:
+  groups:
+    - name: fintech.infrastructure.recording
+      interval: 30s
+      rules:
+        - record: fintech:pod_restarts:increase15m
+          expr: sum by (namespace,pod) (increase(kube_pod_container_status_restarts_total[15m]))
+    - name: fintech.infrastructure.alerts
+      rules:
+        - alert: PrometheusTargetDown
+          expr: up == 0
+          for: 5m
+          labels:
+            severity: warning
+            environment: staging
+          annotations:
+            summary: "Prometheus target is down"
+            description: "Target {{ $labels.job }} / {{ $labels.instance }} has been down for 5 minutes."
+        - alert: KubernetesPodRestarting
+          expr: fintech:pod_restarts:increase15m > 3
+          for: 10m
+          labels:
+            severity: warning
+            environment: staging
+          annotations:
+            summary: "Pod restart rate is elevated"
+            description: "Pod {{ $labels.namespace }}/{{ $labels.pod }} restarted more than 3 times in 15 minutes."
+        - alert: OOMKilledContainer
+          expr: kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+          for: 5m
+          labels:
+            severity: critical
+            environment: staging
+          annotations:
+            summary: "Container was OOMKilled"
+            description: "Container {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} was terminated for OOM."
+        - alert: JaegerUnavailable
+          expr: absent(kube_pod_status_ready{namespace="monitoring",pod=~".*jaeger.*",condition="true"}) or min(kube_pod_status_ready{namespace="monitoring",pod=~".*jaeger.*",condition="true"}) == 0
+          for: 5m
+          labels:
+            severity: critical
+            environment: staging
+          annotations:
+            summary: "Jaeger pods are not ready"
+            description: "One or more Jaeger pods are missing or not ready."
+        - alert: FluentBitUnavailable
+          expr: absent(kube_daemonset_status_number_ready{namespace="monitoring",daemonset="staging-observability-fluent-bit"}) or kube_daemonset_status_number_ready{namespace="monitoring",daemonset="staging-observability-fluent-bit"} == 0
+          for: 5m
+          labels:
+            severity: critical
+            environment: staging
+          annotations:
+            summary: "Fluent Bit is not ready"
+            description: "No Fluent Bit logging pods are ready."
+        - alert: ElasticsearchPodsUnavailable
+          expr: absent(kube_pod_status_ready{namespace="monitoring",pod=~".*elasticsearch.*",condition="true"}) or min(kube_pod_status_ready{namespace="monitoring",pod=~".*elasticsearch.*",condition="true"}) == 0
+          for: 5m
+          labels:
+            severity: critical
+            environment: staging
+          annotations:
+            summary: "Elasticsearch has unready pods"
+            description: "One or more Elasticsearch pods are missing or not ready."

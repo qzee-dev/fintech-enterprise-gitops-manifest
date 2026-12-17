@@ -1,0 +1,101 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: production-observability-prometheus
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: observability
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: "93.1.1"
+    helm:
+      values: |
+        grafana:
+          enabled: true
+          replicas: 1
+          serviceAccount:
+            create: true
+            name: production-grafana
+          persistence:
+            enabled: true
+            size: 20Gi
+          admin:
+            existingSecret: production-grafana-admin
+            userKey: admin-user
+            passwordKey: admin-password
+          sidecar:
+            dashboards:
+              enabled: true
+              label: grafana_dashboard
+              labelValue: "1"
+          additionalDataSources:
+            - name: Prometheus
+              type: prometheus
+              access: proxy
+              url: http://production-observability-prometheus-prometheus.monitoring.svc.cluster.local:9090
+              uid: prometheus
+              isDefault: true
+        prometheus:
+          podDisruptionBudget:
+            enabled: true
+            minAvailable: 1
+          serviceAccount:
+            create: true
+            name: production-prometheus
+          prometheusSpec:
+            retention: 15d
+            replicas: 2
+            externalLabels:
+              environment: production
+              cluster: production
+            storageSpec:
+              volumeClaimTemplate:
+                spec:
+                  accessModes: ["ReadWriteOnce"]
+                  resources:
+                    requests:
+                      storage: 100Gi
+        alertmanager:
+          podDisruptionBudget:
+            enabled: true
+            minAvailable: 2
+          config:
+            global:
+              resolve_timeout: 5m
+            route:
+              receiver: production-oncall
+              group_by: [alertname, namespace, service_name]
+              group_wait: 30s
+              group_interval: 5m
+              repeat_interval: 4h
+              routes:
+                - receiver: production-oncall
+                  matchers:
+                    - severity="critical"
+            receivers:
+              - name: production-oncall
+                webhook_configs:
+                  - url_file: /etc/alertmanager/secrets/production-alertmanager-webhook/url
+                    send_resolved: true
+          alertmanagerSpec:
+            replicas: 3
+            retention: 120h
+            secrets:
+              - production-alertmanager-webhook
+        kubeStateMetrics:
+          enabled: true
+        prometheus-node-exporter:
+          enabled: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

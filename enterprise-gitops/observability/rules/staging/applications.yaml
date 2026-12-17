@@ -1,0 +1,28 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: fintech-applications
+  namespace: monitoring
+  labels:
+    release: staging-observability-prometheus
+spec:
+  namespaceSelector:
+    matchNames:
+      - staging-api-gateway
+      - staging-dlq-processor
+      - staging-fraud-service
+      - staging-ledger-service
+      - staging-mock-service
+      - staging-notification-service
+      - staging-payment-service
+      - staging-transaction-service
+      - staging-user-service
+      - staging-wallet-service
+      - staging-web
+  selector:
+    matchLabels:
+      observability.fintech.io/scrape: "true"
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s

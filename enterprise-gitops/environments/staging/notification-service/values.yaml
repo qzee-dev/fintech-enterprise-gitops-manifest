@@ -11,6 +11,19 @@ service:
   port: 3006
   targetPort: 3006
 
+telemetry:
+  enabled: true
+  environment: staging
+  serviceName: notification-service
+  otlpEndpoint: "http://opentelemetry-collector.monitoring.svc.cluster.local:4317"
+  otlpProtocol: grpc
+  logsExporter: none
+  metricsPort: 9464
+
+monitoring:
+  enabled: true
+  scrapePath: /metrics
+
 healthChecks:
   path: /health
   livenessInitialDelaySeconds: 30

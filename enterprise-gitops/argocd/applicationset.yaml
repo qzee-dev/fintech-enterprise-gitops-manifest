@@ -2,7 +2,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 
 metadata:
-  name: fintech-microservices
+  name: staging-fintech-microservices
   namespace: argocd
 
 spec:
@@ -14,15 +14,14 @@ spec:
         revision: main
         directories:
           - path: enterprise-gitops/environments/staging/*
-          - path: enterprise-gitops/environments/production/*
 
   template:
 
     metadata:
-      name: '{{index .path.segments 2}}-{{index .path.segments 3}}'
+      name: 'staging-{{index .path.segments 3}}'
 
     spec:
-      project: fintech-microservices
+      project: staging-fintech-microservices
 
       source:
         repoURL: https://github.com/qzee-dev/fintech-enterprise-gitops-manifest.git

@@ -1,0 +1,34 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: production-fintech-microservices
+  namespace: argocd
+spec:
+  goTemplate: true
+  generators:
+    - git:
+        repoURL: https://github.com/qzee-dev/fintech-enterprise-gitops-manifest.git
+        revision: main
+        directories:
+          - path: enterprise-gitops/environments/production/*
+  template:
+    metadata:
+      name: 'production-{{index .path.segments 3}}'
+    spec:
+      project: production-fintech-microservices
+      source:
+        repoURL: https://github.com/qzee-dev/fintech-enterprise-gitops-manifest.git
+        targetRevision: main
+        path: enterprise-gitops/chart/microservice
+        helm:
+          valueFiles:
+            - '../../../../environments/production/{{index .path.segments 3}}/values.yaml'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'production-{{index .path.segments 3}}'
+      syncPolicy:
+        automated:
+          prune: false
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

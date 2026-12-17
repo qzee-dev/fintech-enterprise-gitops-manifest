@@ -1,0 +1,28 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: fintech-applications
+  namespace: monitoring
+  labels:
+    release: production-observability-prometheus
+spec:
+  namespaceSelector:
+    matchNames:
+      - production-api-gateway
+      - production-dlq-processor
+      - production-fraud-service
+      - production-ledger-service
+      - production-mock-service
+      - production-notification-service
+      - production-payment-service
+      - production-transaction-service
+      - production-user-service
+      - production-wallet-service
+      - production-web
+  selector:
+    matchLabels:
+      observability.fintech.io/scrape: "true"
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s

@@ -11,6 +11,19 @@ service:
   port: 80
   targetPort: 80
 
+telemetry:
+  enabled: false
+  environment: staging
+  serviceName: web
+  otlpEndpoint: ""
+  otlpProtocol: grpc
+  logsExporter: none
+  metricsPort: 9464
+
+monitoring:
+  enabled: false
+  scrapePath: /metrics
+
 healthChecks:
   path: /
   livenessInitialDelaySeconds: 10
